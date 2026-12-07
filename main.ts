@@ -28,7 +28,15 @@ if (existsSync(join(here, 'screenshots'))) {
 // readable by anyone (0644) and every directory traversable (0755), whatever
 // mode the source files happened to carry. Fix the modes here, before the
 // dossier is built, so what buildDossier describes is exactly what ships.
+// Only the entries inside /output are ours to fix: the directory itself
+// belongs to the platform (in the grader it is root-owned), so chmodding it
+// throws EPERM and kills the run — never chmod the output directory itself.
 const fixModes = (dir: string): void => {
+  // The directory itself too: cpSync keeps the source's mode (0555 from the
+  // read-only repo) and mkdirSync follows the umask, so neither is 0755 on
+  // its own — and the scorer reads /output as another user, so every
+  // directory must be readable and enterable by anyone.
+  chmodSync(dir, 0o755);
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
@@ -39,7 +47,6 @@ const fixModes = (dir: string): void => {
     }
   }
 };
-chmodSync(out, 0o755);
 fixModes(join(out, 'game'));
 fixModes(join(out, 'screenshots'));
 
